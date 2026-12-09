@@ -21,6 +21,27 @@
 
   const urlParams = new URLSearchParams(window.location.search);
   const isPaymentSuccess = urlParams.get("payment") === "success";
+  const isPaymentCancel = urlParams.get("payment") === "cancel";
+
+  // Обработка отмены оплаты — показываем чистую страницу с кнопкой повтора
+  if (isPaymentCancel) {
+    sessionStorage.removeItem("oracleData");
+    localStorage.removeItem("oracleData");
+    const content = document.getElementById("oracleContent");
+    if (content) {
+      content.innerHTML = `
+        <div style="text-align:center; padding:60px 20px;">
+          <p style="font-size:48px; margin-bottom:20px;">❌</p>
+          <h2 style="color:var(--text2); font-family:'Cinzel',serif; margin-bottom:16px;">Оплата отменена</h2>
+          <p style="color:var(--text2); margin-bottom:28px;">Вы можете попробовать ещё раз или вернуться на главную.</p>
+          <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+            <a href="/" style="display:inline-block; background:var(--gold); color:#0a0a0f; padding:14px 32px; border-radius:12px; text-decoration:none; font-weight:bold; font-family:'Cinzel',serif;">На главную</a>
+            <a href="/" onclick="return confirm('Пересчитать знак и начать оплату заново?')" style="display:inline-block; background:transparent; color:var(--gold); padding:14px 32px; border:1px solid var(--gold); border-radius:12px; text-decoration:none; font-weight:bold; font-family:'Cinzel',serif;">Повторить оплату</a>
+          </div>
+        </div>`;
+    }
+    return;
+  }
 
   let rawData = sessionStorage.getItem("oracleData");
 
