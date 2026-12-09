@@ -182,6 +182,9 @@
     font-size: 11px; 
     padding: 4px 8px; 
   }
+    .offer-features { gap: 4px; }
+  .offer-feature { font-size: 11px; gap: 6px; }
+  .offer-feature .offer-icon { font-size: 14px; }
 }
 
 /* ===== ТЕЛЕФОНЫ (До 480px) ===== */
@@ -392,6 +395,11 @@
     font-size: 10px; 
     margin-top: 12px; 
   }
+    .offer-features { gap: 2px; }
+  .offer-feature { font-size: 11px; gap: 4px; }
+  .offer-feature .offer-icon { font-size: 14px; width: 20px; }
+  .offer-preview { padding: 12px 10px; }
+  .offer-preview-title { font-size: 12px; }
 
   /* ===== МОДАЛКА — НИЖНЯЯ ШТОРКА (БЕЗ СКРОЛЛА, ВСЁ ТЕЧЁТ ВНИЗ) ===== */
   .modal-overlay { 

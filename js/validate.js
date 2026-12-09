@@ -1,5 +1,18 @@
 window.Oracle = window.Oracle || {};
 
+/**
+ * Экранирует HTML-спецсимволы в строке, чтобы безопасно вставлять
+ * пользовательский/админский контент через innerHTML и не допустить XSS.
+ */
+Oracle.escapeHtml = function (value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+};
+
 Oracle.validate = {
   date: function (dateStr) {
     const parts = dateStr.split(".");

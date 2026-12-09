@@ -2,6 +2,15 @@ require("dotenv").config({
   path: require("path").join(__dirname, "..", ".env"),
 });
 
+const adminPassword = process.env.ADMIN_PASSWORD || "";
+if (!adminPassword) {
+  console.error(
+    "⛔ Ошибка конфигурации: не задан ADMIN_PASSWORD в .env. " +
+      "Запуск остановлен для безопасности — укажите надёжный пароль администратора.",
+  );
+  process.exit(1);
+}
+
 module.exports = {
   PORT: process.env.PORT || 3000,
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || "changeme",

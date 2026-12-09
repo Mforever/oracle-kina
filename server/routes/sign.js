@@ -3,7 +3,7 @@ const { getMayanData, getZodiacData, getZodiacSign } = require("../mayan");
 const fs = require("fs");
 const path = require("path");
 
-async function signRoute(req, res, date) {
+async function signRoute(req, res, date, clientId) {
   if (!date) {
     res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ error: "Укажи дату в формате ДД.ММ.ГГГГ" }));
@@ -57,13 +57,18 @@ async function signRoute(req, res, date) {
     if (!mayan) mayan = getMayanData(date);
     if (!combo) combo = getZodiacData(date);
 
-    // Проверяем, оплачена ли уже эта дата
+    // Проверяем, оплачена ли уже эта дата КОНКРЕТНО этим посетителем.
+    // Раньше проверка шла только по дате — из-за этого покупка одного
+    // человека открывала бесплатный доступ всем. Теперь «уже оплачено»
+    // срабатывает только при совпадении даты И clientId.
     const ordersPath = path.join(__dirname, "..", "..", "orders.json");
     let alreadyPaid = false;
     try {
-      if (fs.existsSync(ordersPath)) {
+      if (fs.existsSync(ordersPath) && clientId) {
         const orders = JSON.parse(fs.readFileSync(ordersPath, "utf-8"));
-        alreadyPaid = orders.some((order) => order.date === date);
+        alreadyPaid = orders.some(
+          (order) => order.date === date && order.clientId === clientId,
+        );
       }
     } catch (e) {}
 

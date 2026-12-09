@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const config = require("./config");
 const sessions = require("./sessions");
+const { readSettings, writeSettings } = require("./settings");
 const { signRoute } = require("./routes/sign");
 const { paymentRoute } = require("./routes/payment");
 const { subscribeRoute } = require("./routes/subscribe");
@@ -43,7 +44,8 @@ const server = http.createServer(async (req, res) => {
   // ===== API =====
   if (pathname === "/api/sign" && req.method === "GET") {
     const date = parsedUrl.searchParams.get("date");
-    signRoute(req, res, date);
+    const clientId = parsedUrl.searchParams.get("client");
+    signRoute(req, res, date, clientId);
     return;
   }
 
@@ -68,6 +70,15 @@ const server = http.createServer(async (req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => resendRoute(req, res, body));
+    return;
+  }
+
+  // ===== ПУБЛИЧНАЯ КОНФИГУРАЦИЯ САЙТА =====
+  // Отдаёт текущую цену и контакты из единого настроечного файла,
+  // чтобы клиент не дублировал захардкоженные значения.
+  if (pathname === "/api/site-config" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify(readSettings()));
     return;
   }
 
@@ -301,18 +312,45 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pathname === "/api/admin/update-settings" && req.method === "POST" && checkAdmin(req)) {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      try {
+        const incoming = JSON.parse(body);
+        const saved = writeSettings({
+          price: Number(incoming.price) > 0 ? Number(incoming.price) : undefined,
+          name: incoming.name,
+          inn: incoming.inn,
+          email: incoming.email,
+          telegram: incoming.telegram,
+        });
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ success: true, settings: saved }));
+      } catch (e) {
+        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ success: false, error: e.message }));
+      }
+    });
+    return;
+  }
+
+  // Обратная совместимость: старый endpoint обновления цены пишет в settings.json
   if (pathname === "/api/admin/update-price" && req.method === "POST" && checkAdmin(req)) {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       try {
         const { price } = JSON.parse(body);
-        const modalPath = path.join(PROJECT_ROOT, "js", "modal.js");
-        let content = fs.readFileSync(modalPath, "utf-8");
-        content = content.replace(/\d+ ₽/, price + " ₽");
-        fs.writeFileSync(modalPath, content, "utf-8");
+        const num = Number(price);
+        if (!(num > 0)) {
+          res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ success: false, error: "Некорректная цена" }));
+          return;
+        }
+        const saved = writeSettings({ price: num });
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ success: true }));
+        res.end(JSON.stringify({ success: true, settings: saved }));
       } catch (e) {
         res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify({ success: false, error: e.message }));

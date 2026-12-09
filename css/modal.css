@@ -120,3 +120,50 @@ body.no-scroll { overflow: hidden; position: fixed; width: 100%; }
 #adminLoginForm input:focus { border-color: var(--gold); }
 #adminLoginForm input::placeholder { color: #555; }
 #adminLoginMessage { margin-top: 14px; font-size: 13px; }
+
+/* ===== ПРОДАЮЩИЙ БЛОК В МОДАЛКЕ ===== */
+.offer-preview {
+  background: rgba(201, 160, 80, 0.05);
+  border: 1px solid rgba(201, 160, 80, 0.15);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.offer-preview-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold);
+  margin-bottom: 12px;
+  text-align: center;
+  font-family: var(--font-display);
+  letter-spacing: 1px;
+}
+
+.offer-features {
+  display: grid;
+  gap: 8px;
+}
+
+.offer-feature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text2);
+  padding: 6px 0;
+}
+
+.offer-feature .offer-icon {
+  font-size: 18px;
+  width: 24px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.price-note {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text2);
+  display: block;
+}

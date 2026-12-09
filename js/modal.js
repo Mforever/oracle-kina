@@ -11,92 +11,74 @@ Oracle.modal = (function () {
   const text = $("modalTypedText");
   const offer = $("modalOfferBlock");
 
-  function bindPaymentForm() {
-    const form = $("modalPayForm");
-    const emailInput = $("modalUserEmail");
-    const btn = $("modalPayBtn");
-    const msg = $("modalMessageBox");
-    
-    if (!form) return;
-    
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      const email = emailInput.value.trim();
-      if (!email) {
-        msg.textContent = "Введи email";
-        msg.className = "modal-message error";
-        return;
-      }
-      if (!Oracle.validate || !Oracle.validate.email || !Oracle.validate.email(email)) {
-        msg.textContent = "Некорректный email";
-        msg.className = "modal-message error";
-        return;
-      }
-      if (!Oracle.state || !Oracle.state.currentDate) {
-        msg.textContent = "Сначала открой свой знак";
-        msg.className = "modal-message error";
-        return;
-      }
-
-      btn.textContent = "Создаём платёж...";
-      btn.disabled = true;
-      msg.className = "modal-message";
-
-      Oracle.api
-        .createPayment(email, Oracle.state.currentDate)
-        .then((data) => {
-          if (data.success && data.paymentUrl) {
-            sessionStorage.setItem("oracleData", JSON.stringify({
-              fullText: data.fullText || "",
-              mayanName: data.mayanName || "",
-              glyph: data.glyph || "",
-              email: email,
-              date: Oracle.state.currentDate,
-            }));
-            localStorage.setItem("oracleData", JSON.stringify({
-              fullText: data.fullText || "",
-              mayanName: data.mayanName || "",
-              glyph: data.glyph || "",
-              email: email,
-              date: Oracle.state.currentDate,
-            }));
-            window.location.href = data.paymentUrl;
-          } else {
-            msg.textContent = data.error || "Ошибка создания платежа";
-            msg.className = "modal-message error";
-            btn.textContent = "Получить на почту";
-            btn.disabled = false;
-          }
-        })
-        .catch(() => {
-          msg.textContent = "Сервер недоступен";
-          msg.className = "modal-message error";
-          btn.textContent = "Получить на почту";
-          btn.disabled = false;
-        });
-    });
-  }
+  // Актуальная цена с сервера (единый источник правды), дефолт 299
+  let currentPrice = 299;
+  fetch("/api/site-config")
+    .then((r) => r.json())
+    .then((s) => {
+      if (s && Number(s.price) > 0) currentPrice = Number(s.price);
+    })
+    .catch(() => {});
 
   function open() {
     overlay.classList.add("active");
     document.body.classList.add("no-scroll");
+
+    // Продающий блок без поля почты
     offer.innerHTML = `
-      <p class="modal-offer-title">Узнай свою судьбу на год<br>по цене чашки кофе</p>
-      <p class="modal-price-new">199 ₽</p>
-      <form class="modal-form" id="modalPayForm">
-        <input type="email" id="modalUserEmail" placeholder="Твой email" autocomplete="off">
-        <button type="submit" class="btn-primary" id="modalPayBtn">Получить на почту</button>
-      </form>
+      <div class="offer-preview">
+        <div class="offer-preview-title">В полном Оракуле ты получишь:</div>
+        <div class="offer-features">
+          <div class="offer-feature"><span class="offer-icon">🐆</span> Тотемное животное и его влияние</div>
+          <div class="offer-feature"><span class="offer-icon">💎</span> Камень-талисман на 2026 год</div>
+          <div class="offer-feature"><span class="offer-icon">🎨</span> Цвет силы для важных дней</div>
+          <div class="offer-feature"><span class="offer-icon">🌟</span> Месяц наибольшей удачи</div>
+          <div class="offer-feature"><span class="offer-icon">⚠️</span> Опасный месяц — когда быть осторожным</div>
+          <div class="offer-feature"><span class="offer-icon">📜</span> Главный совет года от древних</div>
+        </div>
+      </div>
+      <p class="modal-price-new">${currentPrice} ₽ <span class="price-note">единоразово</span></p>
+      <p class="modal-offer-sub">Узнай свою судьбу на год по цене чашки кофе</p>
+      <button class="btn-primary" id="modalPayBtn">Открыть полный Оракул</button>
       <p class="modal-message" id="modalMessageBox" role="status"></p>
-      <p class="modal-guarantee">Оплата через ЮKassa &middot; Мгновенная доставка &middot; Доступ навсегда</p>
+      <p class="modal-guarantee">Оплата через ЮKassa &middot; Мгновенный доступ &middot; Навсегда</p>
     `;
+
     name.textContent = "";
     subtitle.textContent = "";
     text.textContent = "";
     offer.classList.remove("visible");
-    
-    // Перепривязываем обработчик к новой форме
-    setTimeout(bindPaymentForm, 50);
+
+    // Вешаем обработчик на кнопку
+    setTimeout(() => {
+      const payBtn = document.getElementById("modalPayBtn");
+      if (payBtn) {
+        payBtn.addEventListener("click", () => {
+          // Сохраняем данные о знаке для страницы
+          const glyphEmoji =
+            document.querySelector(".modal-glyph img")?.alt === "Маска майя"
+              ? "🔮"
+              : JSON.parse(
+                  localStorage.getItem("lastSign") ||
+                    sessionStorage.getItem("lastSign") ||
+                    "{}",
+                )?.mayan?.glyph_emoji || "🔮";
+
+          sessionStorage.setItem(
+            "lastSign",
+            JSON.stringify({
+              date: Oracle.state.currentDate,
+              mayan: {
+                name_ru: name.textContent || "Твой знак",
+                name_original: subtitle.textContent.split(" · ")[0] || "",
+                glyph_emoji: glyphEmoji,
+              },
+            }),
+          );
+          window.location.href = "pages/full-oracle.html";
+        });
+      }
+    }, 100);
   }
 
   function close() {
@@ -118,6 +100,20 @@ Oracle.modal = (function () {
     subtitle.textContent = sub.join(" · ");
     text.textContent = m.short_text || "";
 
+    // Сохраняем данные о знаке глобально
+    sessionStorage.setItem(
+      "lastSign",
+      JSON.stringify({
+        date: Oracle.state.currentDate,
+        mayan: {
+          name_ru: m.name_ru,
+          name_original: m.name_original,
+          glyph_emoji: m.glyph_emoji,
+          id: m.id,
+        },
+      }),
+    );
+
     if (data.alreadyPaid) {
       offer.innerHTML = `
         <p class="modal-offer-title">Этот гороскоп уже оплачен</p>
@@ -127,20 +123,19 @@ Oracle.modal = (function () {
         </p>
       `;
       offer.classList.add("visible");
-
       setTimeout(() => {
         const resendLink = document.getElementById("resendLink");
         if (resendLink) {
           resendLink.addEventListener("click", function (e) {
             e.preventDefault();
-            const saved = JSON.parse(localStorage.getItem("oracleData") || "{}");
+            const saved = JSON.parse(
+              localStorage.getItem("oracleData") || "{}",
+            );
             const email = saved.email || prompt("Введи email для отправки:");
             if (email && Oracle.state.currentDate) {
               Oracle.api
                 .createPayment(email, Oracle.state.currentDate)
-                .then(() => {
-                  alert("Гороскоп отправлен на " + email);
-                });
+                .then(() => alert("Отправлено!"));
             }
           });
         }

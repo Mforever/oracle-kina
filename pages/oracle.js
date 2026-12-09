@@ -87,6 +87,18 @@
   }
 
   const parsed = parseOracle(oracleData.fullText);
+  // Локальный экранировщик (страница не подключает js/validate.js,
+  // поэтому не полагаемся на Oracle.escapeHtml, а объявляем фолбэк).
+  const esc =
+    (window.Oracle && Oracle.escapeHtml) ||
+    function (v) {
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    };
   const imgBase = "../images/";
   const name = oracleData.mayanName || "Твой знак";
   const glyph = oracleData.glyph || "🔮";
@@ -106,7 +118,7 @@
   if (parsed.totem) {
     html +=
       "<p>Твой дух-покровитель — <strong>" +
-      parsed.totem +
+      esc(parsed.totem) +
       "</strong>. Дух-хранитель, который ведёт тебя по жизни.</p>";
     if (parsed.totem.includes("ягуар"))
       html +=
@@ -133,7 +145,7 @@
   if (parsed.stone) {
     html +=
       "<p><strong>" +
-      parsed.stone +
+      esc(parsed.stone) +
       "</strong> — твой камень-талисман на 2026 год. Он усилит твои природные способности.</p>";
     html +=
       "<p>Носи его ближе к телу в важные дни, медитируй с ним, и он впитает все тревоги, наполняя спокойствием и уверенностью.</p>";
@@ -150,7 +162,7 @@
   if (parsed.color) {
     html +=
       "<p><strong>" +
-      parsed.color +
+      esc(parsed.color) +
       "</strong> — твой цвет силы. Что носить в важные дни для притяжения удачи.</p>";
     html +=
       "<p>Окружи себя этим цветом: добавь его в одежду, аксессуары или интерьер. Он будет работать как маяк, притягивая нужные события.</p>";
@@ -167,7 +179,7 @@
   if (parsed.powerMonth) {
     html +=
       "<p><strong>" +
-      parsed.powerMonth +
+      esc(parsed.powerMonth) +
       "</strong> — твой месяц наибольшей силы. Когда начинать новое и принимать важные решения.</p>";
     html +=
       "<p>В этот период твоя энергия будет на пике. Запускай проекты, назначай важные встречи. Вселенная будет открывать перед тобой двери.</p>";
@@ -184,7 +196,7 @@
   if (parsed.dangerMonth) {
     html +=
       "<p><strong>" +
-      parsed.dangerMonth +
+      esc(parsed.dangerMonth) +
       "</strong> — месяц осторожности. Когда быть внимательным и не рисковать.</p>";
     html +=
       "<p>В этот период не принимай поспешных решений. Посвяти время планированию, отдыху и восстановлению.</p>";
@@ -199,7 +211,7 @@
   html += '<div class="oracle-section-body">';
   html += "<h3>Совет года</h3>";
   if (parsed.advice) {
-    html += '<p class="oracle-advice">«' + parsed.advice + "»</p>";
+    html += '<p class="oracle-advice">«' + esc(parsed.advice) + "»</p>";
     html +=
       "<p>Одна фраза, которая изменит твой 2026. Пусть эта мудрость будет твоим путеводным светом.</p>";
   }

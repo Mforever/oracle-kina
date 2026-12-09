@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Полный Оракул Кина на 2026 год — Узнай свою судьбу</title>
+  <meta name="description"
+    content="Полный Оракул Кина: тотем, камень-талисман, цвет силы, месяц удачи, опасный месяц и совет года. Всё о твоём знаке Майя на 2026 год.">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Inter:wght@300;400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="../css/reset.css">
+  <link rel="stylesheet" href="../css/variables.css">
+  <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/hero.css">
+  <link rel="stylesheet" href="../css/sections.css">
+  <link rel="stylesheet" href="../css/footer.css">
+  <link rel="stylesheet" href="../css/modal.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+  <style>
+    .offer-page {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 60px 24px;
+    }
+
+    .offer-page-header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .offer-page-header h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(32px, 5vw, 48px);
+      color: #c9a050;
+      margin-bottom: 12px;
+    }
+
+    .offer-page-header p {
+      color: #9a9790;
+      font-size: 16px;
+      max-width: 500px;
+      margin: 0 auto;
+    }
+
+    .offer-sign-display {
+      text-align: center;
+      margin: 32px 0;
+    }
+
+    .offer-sign-display .glyph-big {
+      font-size: 72px;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    .offer-sign-display .sign-name-big {
+      font-family: 'Cinzel', serif;
+      font-size: 28px;
+      color: #e8e6e3;
+      margin-top: 8px;
+    }
+
+    .offer-comparison {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin: 40px 0;
+    }
+
+    .offer-free,
+    .offer-full {
+      background: #111118;
+      border-radius: 20px;
+      padding: 28px;
+    }
+
+    .offer-full {
+      border: 1px solid #c9a050;
+    }
+
+    .offer-free {
+      border: 1px solid #222230;
+      opacity: 0.7;
+    }
+
+    .offer-title {
+      font-family: 'Cinzel', serif;
+      font-size: 18px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .offer-full .offer-title {
+      color: #c9a050;
+    }
+
+    .offer-free .offer-title {
+      color: #9a9790;
+    }
+
+    .offer-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .offer-list li {
+      padding: 8px 0;
+      font-size: 14px;
+      color: #9a9790;
+    }
+
+    .offer-list li.yes::before {
+      content: '✓ ';
+      color: #4ade80;
+    }
+
+    .offer-list li.no::before {
+      content: '— ';
+      color: #555;
+    }
+
+    .offer-price-block {
+      text-align: center;
+      margin: 40px 0;
+    }
+
+    .offer-price-old {
+      text-decoration: line-through;
+      color: #666;
+      font-size: 18px;
+    }
+
+    .offer-price-new {
+      font-size: 56px;
+      font-weight: 900;
+      color: #c9a050;
+      font-family: 'Cinzel', serif;
+    }
+
+    .offer-price-desc {
+      color: #9a9790;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+
+    .offer-cta {
+      text-align: center;
+    }
+
+    .offer-cta .btn-primary {
+      font-size: 18px;
+      padding: 18px 48px;
+    }
+
+    .offer-guarantee {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 12px;
+      color: #555;
+    }
+
+    @media (max-width: 600px) {
+      .offer-comparison {
+        grid-template-columns: 1fr;
+      }
+
+      .offer-price-new {
+        font-size: 40px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="stars-container" id="stars"></div>
+  <div class="fog-layer"></div>
+
+  <main class="offer-page">
+    <div class="offer-page-header">
+      <h1>Полный Оракул Кина</h1>
+      <p>Раскрой все тайны своего знака Майя на 2026 год</p>
+    </div>
+
+      <div class="offer-sign-display" id="signDisplay">
+        <div class="glyph-big" id="glyphBig">🔮</div>
+        <div class="sign-name-big" id="signNameBig">Твой знак</div>
+        <div class="sign-subtitle-big" id="signSubtitleBig"></div>
+        <div class="sign-short-text" id="signShortText"></div>
+      </div>
+
+    <div class="offer-comparison">
+      <div class="offer-free">
+        <div class="offer-title">Бесплатная версия</div>
+        <ul class="offer-list">
+          <li class="yes">Название знака и глиф</li>
+          <li class="yes">Краткое толкование</li>
+          <li class="no">Тотемное животное</li>
+          <li class="no">Камень-талисман</li>
+          <li class="no">Цвет силы</li>
+          <li class="no">Месяц удачи</li>
+          <li class="no">Опасный месяц</li>
+          <li class="no">Совет года</li>
+        </ul>
+      </div>
+      <div class="offer-full">
+        <div class="offer-title">Полный Оракул</div>
+        <ul class="offer-list">
+          <li class="yes">Всё из бесплатной версии</li>
+          <li class="yes">Тотемное животное и его влияние</li>
+          <li class="yes">Камень-талисман на 2026 год</li>
+          <li class="yes">Цвет силы для важных дней</li>
+          <li class="yes">Месяц наибольшей удачи</li>
+          <li class="yes">Опасный месяц</li>
+          <li class="yes">Главный совет года от древних</li>
+          <li class="yes">PDF для скачивания</li>
+          <li class="yes">Отправка на почту</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="offer-price-block">
+      <p class="offer-price-old">990 ₽</p>
+      <p class="offer-price-new" id="offerPriceNew">299 ₽</p>
+      <p class="offer-price-desc">Единоразово · Доступ навсегда · По цене чашки кофе</p>
+    </div>
+
+    <div class="offer-cta">
+      <button class="btn-primary" id="offerPayBtn">Открыть полный Оракул</button>
+      <p class="offer-guarantee">Оплата через ЮKassa · Мгновенный доступ · Доступ навсегда</p>
+    </div>
+  </main>
+
+  <script src="../js/stars.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    // Подставляем актуальную цену с сервера (единый источник)
+    fetch('/api/site-config')
+      .then(r => r.json())
+      .then(s => {
+        const priceEl = document.getElementById('offerPriceNew');
+        if (priceEl && s && Number(s.price) > 0) {
+          priceEl.textContent = s.price + ' ₽';
+        }
+      })
+      .catch(() => {});
+
+    const signData = JSON.parse(sessionStorage.getItem('lastSign') || '{}');
+    const date = signData.date || '';
+
+    if (signData.mayan) {
+      document.getElementById('glyphBig').textContent = signData.mayan.glyph_emoji || '🔮';
+      document.getElementById('signNameBig').textContent = signData.mayan.name_ru || 'Твой знак';
+
+      const subParts = [];
+      if (signData.mayan.name_original) subParts.push(signData.mayan.name_original);
+      if (signData.mayan.id) subParts.push('Кин ' + signData.mayan.id);
+      document.getElementById('signSubtitleBig').textContent = subParts.join(' · ');
+
+      Oracle.api.fetchSign(date).then(data => {
+        if (data && data.mayan && data.mayan.short_text) {
+          document.getElementById('signShortText').textContent = data.mayan.short_text;
+        }
+      });
+    }
+
+    document.getElementById('offerPayBtn').addEventListener('click', () => {
+      const btn = document.getElementById('offerPayBtn');
+      btn.textContent = 'Создаём платёж...';
+      btn.disabled = true;
+
+      // Без email — пустая строка, сервер должен это принять
+      Oracle.api.createPayment('', date).then(data => {
+        if (data.success && data.paymentUrl) {
+          sessionStorage.setItem('oracleData', JSON.stringify({
+            fullText: data.fullText || '',
+            mayanName: data.mayanName || '',
+            glyph: data.glyph || '',
+            email: '',
+            date: date
+          }));
+          localStorage.setItem('oracleData', JSON.stringify({
+            fullText: data.fullText || '',
+            mayanName: data.mayanName || '',
+            glyph: data.glyph || '',
+            email: '',
+            date: date
+          }));
+          window.location.href = data.paymentUrl;
+        } else {
+          alert(data.error || 'Ошибка');
+          btn.textContent = 'Открыть полный Оракул';
+          btn.disabled = false;
+        }
+      }).catch(() => {
+        alert('Сервер недоступен');
+        btn.textContent = 'Открыть полный Оракул';
+        btn.disabled = false;
+      });
+    });
+  </script>
+</body>
+
+</html>

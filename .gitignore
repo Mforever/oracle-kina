@@ -2,6 +2,7 @@ node_modules/
 .env
 subscribers.json
 orders.json
+settings.json
 images/
 .DS_Store
 *.log

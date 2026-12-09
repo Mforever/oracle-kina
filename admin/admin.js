@@ -246,12 +246,23 @@
   }
 
   function setupSettings() {
-    const saved = JSON.parse(localStorage.getItem("admin_settings") || "{}");
-    $("settingName").value = saved.name || "";
-    $("settingInn").value = saved.inn || "";
-    $("settingEmail").value = saved.email || "";
-    $("settingTelegram").value = saved.telegram || "";
-    $("settingPrice").value = saved.price || "299";
+    // Загружаем текущие настройки с сервера (единый источник правды)
+    const $ = (id) => document.getElementById(id);
+    fetch("/api/site-config")
+      .then((r) => r.json())
+      .then((s) => {
+        if (s && typeof s === "object") {
+          $("settingName").value = s.name || "";
+          $("settingInn").value = s.inn || "";
+          $("settingEmail").value = s.email || "";
+          $("settingTelegram").value = s.telegram || "";
+          $("settingPrice").value = s.price != null ? s.price : "299";
+        }
+      })
+      .catch(() => {
+        $("settingPrice").value = "299";
+      });
+
     $("settingsForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const settings = {
@@ -261,21 +272,21 @@
         telegram: $("settingTelegram").value,
         price: $("settingPrice").value,
       };
-      localStorage.setItem("admin_settings", JSON.stringify(settings));
-
-      // Обновляем цену в modal.js
-      fetch("/api/admin/update-price", {
+      fetch("/api/admin/update-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ price: settings.price }),
+        body: JSON.stringify(settings),
       })
-        .then(() => {
-          alert("✅ Настройки сохранены. Цена обновлена на сайте.");
+        .then((r) => r.json())
+        .then((data) => {
+          if (data && data.success) {
+            alert("✅ Настройки сохранены на сервере. Цена обновлена.");
+          } else {
+            alert("❌ Ошибка сохранения настроек.");
+          }
         })
         .catch(() => {
-          alert(
-            "✅ Настройки сохранены локально. Цена не обновлена на сервере.",
-          );
+          alert("❌ Сервер недоступен. Настройки не сохранены.");
         });
     });
   }
