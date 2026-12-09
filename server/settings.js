@@ -6,7 +6,7 @@ const path = require("path");
 const SETTINGS_PATH = path.join(__dirname, "..", "settings.json");
 
 const DEFAULTS = {
-  price: 299,
+  price: 99,
   name: "",
   inn: "",
   email: "oracle.kina@yandex.ru",

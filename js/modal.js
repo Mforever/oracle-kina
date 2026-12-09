@@ -11,8 +11,8 @@ Oracle.modal = (function () {
   const text = $("modalTypedText");
   const offer = $("modalOfferBlock");
 
-  // Актуальная цена с сервера (единый источник правды), дефолт 299
-  let currentPrice = 299;
+  // Актуальная цена с сервера (единый источник правды), дефолт 99
+  let currentPrice = 99;
   fetch("/api/site-config")
     .then((r) => r.json())
     .then((s) => {
