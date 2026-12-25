@@ -342,6 +342,173 @@ test("админка: настройки цены, знаки, аудит и э�
   }
 });
 
+test("админка: отметка «Чек НПД сформирован» и фильтр оплаченных без чека", async () => {
+  const t = await startTestApp();
+  try {
+    const auth = await loginAdmin(t.request);
+    const pending = await createOrder(t.request, { email: "pending-npd@example.com" });
+    const paid = await createOrder(t.request, { email: "paid-npd1@example.com" });
+    await completeMockOrder(t.request, paid.json.orderId, paid.json.accessKey);
+    const paid2 = await createOrder(t.request, { email: "paid-npd2@example.com" });
+    await completeMockOrder(t.request, paid2.json.orderId, paid2.json.accessKey);
+
+    const receiptUrl = (orderId) => `/api/admin/orders/${orderId}/npd-receipt`;
+
+    // CSRF и валидация тела
+    assert.equal(
+      (
+        await t.request(receiptUrl(paid.json.orderId), {
+          method: "POST",
+          headers: { Cookie: auth.cookie },
+          body: { formed: true },
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await t.request(receiptUrl(paid.json.orderId), {
+          method: "POST",
+          headers: adminHeaders(auth),
+          body: { formed: "yes" },
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await t.request(receiptUrl(paid.json.orderId), {
+          method: "POST",
+          headers: adminHeaders(auth),
+          body: {},
+        })
+      ).status,
+      400,
+    );
+
+    // Отметить можно только оплаченный существующий заказ
+    assert.equal(
+      (
+        await t.request(receiptUrl(pending.json.orderId), {
+          method: "POST",
+          headers: adminHeaders(auth),
+          body: { formed: true },
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await t.request(receiptUrl("c".repeat(24)), {
+          method: "POST",
+          headers: adminHeaders(auth),
+          body: { formed: true },
+        })
+      ).status,
+      404,
+    );
+
+    // До отметки оба оплаченных заказа без чека
+    const missingBefore = await t.request("/api/admin/orders?receipt=missing", {
+      headers: { Cookie: auth.cookie },
+    });
+    assert.equal(missingBefore.status, 200);
+    assert.equal(missingBefore.json.total, 2);
+    assert.ok(
+      missingBefore.json.items.every((item) => item.status === "paid" && item.npd_receipt_at === null),
+    );
+    const doneBefore = await t.request("/api/admin/orders?receipt=done", {
+      headers: { Cookie: auth.cookie },
+    });
+    assert.equal(doneBefore.json.total, 0);
+
+    // Ставим отметку
+    const marked = await t.request(receiptUrl(paid.json.orderId), {
+      method: "POST",
+      headers: adminHeaders(auth),
+      body: { formed: true },
+    });
+    assert.equal(marked.status, 200);
+    assert.equal(marked.json.ok, true);
+    assert.equal(marked.json.marked, true);
+    assert.ok(marked.json.npdReceiptAt);
+    const markedAt = marked.json.npdReceiptAt;
+
+    // Повторная отметка идемпотентна и не меняет дату
+    const markedAgain = await t.request(receiptUrl(paid.json.orderId), {
+      method: "POST",
+      headers: adminHeaders(auth),
+      body: { formed: true },
+    });
+    assert.equal(markedAgain.status, 200);
+    assert.equal(markedAgain.json.marked, true);
+    assert.equal(markedAgain.json.npdReceiptAt, markedAt);
+
+    const missingAfter = await t.request("/api/admin/orders?receipt=missing", {
+      headers: { Cookie: auth.cookie },
+    });
+    assert.equal(missingAfter.json.total, 1);
+    assert.equal(missingAfter.json.items[0].email, "paid-npd2@example.com");
+    assert.equal(missingAfter.json.items[0].npd_receipt_at, null);
+
+    const doneAfter = await t.request("/api/admin/orders?receipt=done", {
+      headers: { Cookie: auth.cookie },
+    });
+    assert.equal(doneAfter.json.total, 1);
+    assert.equal(doneAfter.json.items[0].email, "paid-npd1@example.com");
+    assert.equal(doneAfter.json.items[0].npd_receipt_at, markedAt);
+
+    const missingSearch = await t.request("/api/admin/orders?receipt=missing&q=paid-npd2", {
+      headers: { Cookie: auth.cookie },
+    });
+    assert.equal(missingSearch.json.total, 1);
+
+    // В списке без фильтра поле присутствует у всех заказов
+    const all = await t.request("/api/admin/orders", { headers: { Cookie: auth.cookie } });
+    assert.equal(all.json.total, 3);
+    const byEmail = new Map(all.json.items.map((item) => [item.email, item]));
+    assert.equal(byEmail.get("paid-npd1@example.com").npd_receipt_at, markedAt);
+    assert.equal(byEmail.get("paid-npd2@example.com").npd_receipt_at, null);
+    assert.equal(byEmail.get("pending-npd@example.com").npd_receipt_at, null);
+
+    // Статистика
+    const stats = await t.request("/api/admin/stats", { headers: { Cookie: auth.cookie } });
+    assert.equal(stats.json.orders.paid, 2);
+    assert.equal(stats.json.orders.paidWithoutReceipt, 1);
+    assert.equal(stats.json.orders.paidWithReceipt, 1);
+
+    // CSV содержит дату отметки
+    const csv = await t.request("/api/admin/export/orders.csv", {
+      headers: { Cookie: auth.cookie },
+    });
+    assert.ok(csv.text.includes("email_sent_at,npd_receipt_at"));
+    assert.ok(csv.text.includes(markedAt));
+
+    // Снятие отметки
+    const unmarked = await t.request(receiptUrl(paid.json.orderId), {
+      method: "POST",
+      headers: adminHeaders(auth),
+      body: { formed: false },
+    });
+    assert.equal(unmarked.status, 200);
+    assert.equal(unmarked.json.marked, false);
+    assert.equal(unmarked.json.npdReceiptAt, null);
+    const missingFinal = await t.request("/api/admin/orders?receipt=missing", {
+      headers: { Cookie: auth.cookie },
+    });
+    assert.equal(missingFinal.json.total, 2);
+
+    const audit = await t.request("/api/admin/audit?limit=100", {
+      headers: { Cookie: auth.cookie },
+    });
+    const actions = audit.json.items.map((item) => item.action);
+    assert.ok(actions.includes("order.npd_receipt_marked"));
+    assert.ok(actions.includes("order.npd_receipt_unmarked"));
+  } finally {
+    await t.close();
+  }
+});
+
 test("админка: управление заказами и подписчиками", async () => {
   const t = await startTestApp();
   try {

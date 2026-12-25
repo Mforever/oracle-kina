@@ -80,12 +80,21 @@
                 <option value="failed">Ошибка</option>
               </select>
             </div>
+            <div>
+              <label class="field-label" for="orders-receipt">Чек НПД</label>
+              <select id="orders-receipt">
+                <option value="">Все</option>
+                <option value="missing">Оплачен, чек не отмечен</option>
+                <option value="done">Чек отмечен</option>
+              </select>
+            </div>
             <div class="filter-actions">
               <button class="btn btn-small btn-dark" type="submit">Найти</button>
               <button class="btn btn-small btn-outline-dark" type="button" id="orders-reset">Сбросить</button>
               <button class="btn btn-small btn-outline-dark" type="button" id="orders-export">Экспорт CSV</button>
             </div>
           </form>
+          <p class="hint">«Чек НПД сформирован» — ручная отметка для учёта: чек формируется в «Мой налог» и передаётся покупателю, сайт налоговые чеки не создаёт.</p>
           <p id="orders-summary" class="hint"></p>
           <div class="table-wrap">
             <table class="admin-table">
@@ -98,6 +107,7 @@
                   <th>Сумма</th>
                   <th>Статус</th>
                   <th>Оплачен / письмо</th>
+                  <th>Чек НПД</th>
                   <th>Действия</th>
                 </tr>
               </thead>

@@ -168,6 +168,10 @@
   align-items: end;
 }
 
+#orders-filter {
+  grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) minmax(180px, 1.2fr) auto;
+}
+
 .filter-row .filter-actions {
   display: flex;
   flex-wrap: wrap;
@@ -236,6 +240,29 @@
 .admin-table .email-cell {
   word-break: break-word;
   max-width: 230px;
+}
+
+.admin-table .receipt-cell {
+  white-space: nowrap;
+}
+
+.receipt-marked {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #235c37;
+}
+
+.receipt-missing {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.receipt-cell .btn-mini {
+  display: block;
+  margin-top: 5px;
 }
 
 .btn-mini {
@@ -398,7 +425,8 @@
 }
 
 @media (max-width: 820px) {
-  .filter-row {
+  .filter-row,
+  #orders-filter {
     grid-template-columns: 1fr;
   }
 

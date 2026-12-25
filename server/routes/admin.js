@@ -232,12 +232,24 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
       const revenue = db
         .prepare("SELECT COALESCE(SUM(amount_cents), 0) AS total FROM orders WHERE status = 'paid'")
         .get();
+      const receipts = db
+        .prepare(
+          `SELECT
+             COALESCE(SUM(CASE WHEN status = 'paid' AND npd_receipt_at IS NULL THEN 1 ELSE 0 END), 0) AS without_receipt,
+             COALESCE(SUM(CASE WHEN status = 'paid' AND npd_receipt_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS with_receipt
+           FROM orders`,
+        )
+        .get();
       const sub = db
         .prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN consent = 1 AND unsubscribed_at IS NULL THEN 1 ELSE 0 END), 0) AS active FROM subscribers")
         .get();
       sendJson(res, 200, {
         ok: true,
-        orders: statusCounts,
+        orders: {
+          ...statusCounts,
+          paidWithoutReceipt: Number(receipts.without_receipt),
+          paidWithReceipt: Number(receipts.with_receipt),
+        },
         revenueCents: Number(revenue.total),
         subscribers: { total: Number(sub.total), active: Number(sub.active) },
         editionYear: config.editionYear,
@@ -248,6 +260,7 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
 
     if (pathname === "/api/admin/orders" && method === "GET") {
       const status = url.searchParams.get("status") || "";
+      const receipt = url.searchParams.get("receipt") || "";
       const q = String(url.searchParams.get("q") || "").trim().slice(0, 120);
       const limitRaw = Number.parseInt(url.searchParams.get("limit") || "50", 10);
       const offsetRaw = Number.parseInt(url.searchParams.get("offset") || "0", 10);
@@ -258,6 +271,11 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
       if (status && ["pending", "paid", "canceled", "failed"].includes(status)) {
         where.push("o.status = ?");
         params.push(status);
+      }
+      if (receipt === "missing") {
+        where.push("o.status = 'paid' AND o.npd_receipt_at IS NULL");
+      } else if (receipt === "done") {
+        where.push("o.status = 'paid' AND o.npd_receipt_at IS NOT NULL");
       }
       if (q) {
         where.push("(o.email LIKE ? ESCAPE '\\' OR o.public_id LIKE ? ESCAPE '\\')");
@@ -272,7 +290,7 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
         .prepare(
           `SELECT o.public_id, o.email, o.birth_date, o.sign_id, o.amount_cents, o.currency,
                   o.provider, o.provider_payment_id, o.status, o.created_at, o.paid_at,
-                  o.email_sent_at, s.name_ru AS sign_name, s.glyph_emoji AS sign_glyph
+                  o.email_sent_at, o.npd_receipt_at, s.name_ru AS sign_name, s.glyph_emoji AS sign_glyph
            FROM orders o JOIN signs s ON s.id = o.sign_id
            ${whereSql}
            ORDER BY o.id DESC LIMIT ? OFFSET ?`,
@@ -282,7 +300,7 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
       return true;
     }
 
-    let match = /^\/api\/admin\/orders\/([a-f0-9]{8,64})\/(reconcile|resend|cancel)$/.exec(pathname);
+    let match = /^\/api\/admin\/orders\/([a-f0-9]{8,64})\/(reconcile|resend|cancel|npd-receipt)$/.exec(pathname);
     if (match) {
       if (method !== "POST") {
         sendJson(res, 405, { ok: false, error: "Метод не поддерживается" }, { Allow: "POST" });
@@ -303,6 +321,31 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
         oracle.markOrderCanceled(order.id, null, "admin");
         audit(req, "order.canceled", "order", publicId);
         sendJson(res, 200, { ok: true, status: "canceled" });
+        return true;
+      }
+      if (action === "npd-receipt") {
+        const body = await readJsonBody(req, config.limits.bodyBytes);
+        if (typeof body.formed !== "boolean") {
+          sendJson(res, 400, { ok: false, error: "Поле formed должно быть true или false" });
+          return true;
+        }
+        const result = oracle.setNpdReceipt(publicId, body.formed, "admin");
+        if (result.error) {
+          sendJson(res, result.status || 400, { ok: false, error: result.error });
+          return true;
+        }
+        audit(
+          req,
+          result.order.npd_receipt_at ? "order.npd_receipt_marked" : "order.npd_receipt_unmarked",
+          "order",
+          publicId,
+          { formed: Boolean(result.order.npd_receipt_at), npdReceiptAt: result.order.npd_receipt_at || null },
+        );
+        sendJson(res, 200, {
+          ok: true,
+          marked: Boolean(result.order.npd_receipt_at),
+          npdReceiptAt: result.order.npd_receipt_at || null,
+        });
         return true;
       }
       if (action === "reconcile") {
@@ -611,7 +654,8 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
       const rows = db
         .prepare(
           `SELECT o.public_id, o.email, o.birth_date, o.sign_id, s.name_ru, o.amount_cents,
-                  o.currency, o.status, o.provider, o.created_at, o.paid_at, o.email_sent_at
+                  o.currency, o.status, o.provider, o.created_at, o.paid_at, o.email_sent_at,
+                  o.npd_receipt_at
            FROM orders o JOIN signs s ON s.id = o.sign_id ORDER BY o.id DESC`,
         )
         .all();
@@ -629,6 +673,7 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
           "created_at",
           "paid_at",
           "email_sent_at",
+          "npd_receipt_at",
         ],
         rows.map((r) => [
           r.public_id,
@@ -643,6 +688,7 @@ function createAdminRouter({ config, db, oracle, mailer, payments, updater }) {
           r.created_at,
           r.paid_at,
           r.email_sent_at,
+          r.npd_receipt_at,
         ]),
       );
       audit(req, "export.orders", "export");

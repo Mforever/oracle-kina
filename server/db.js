@@ -69,7 +69,8 @@ CREATE TABLE IF NOT EXISTS orders (
   confirmation_url TEXT,
   created_at TEXT NOT NULL,
   paid_at TEXT,
-  email_sent_at TEXT
+  email_sent_at TEXT,
+  npd_receipt_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS entitlements (
@@ -227,6 +228,18 @@ function withTransaction(db, fn) {
   }
 }
 
+function migrateSchema(db) {
+  // Миграция существующих баз: ручная отметка «Чек НПД сформирован».
+  const orderColumns = db
+    .prepare("PRAGMA table_info(orders)")
+    .all()
+    .map((row) => row.name);
+  if (!orderColumns.includes("npd_receipt_at")) {
+    db.exec("ALTER TABLE orders ADD COLUMN npd_receipt_at TEXT");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_orders_npd_receipt ON orders(npd_receipt_at)");
+}
+
 function createDatabase(dbPath, editionYear = 2027) {
   if (dbPath !== ":memory:") {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -238,6 +251,7 @@ function createDatabase(dbPath, editionYear = 2027) {
     db.exec("PRAGMA journal_mode = WAL;");
   }
   db.exec(SCHEMA);
+  migrateSchema(db);
   withTransaction(db, () => seedDatabase(db, editionYear));
   return db;
 }

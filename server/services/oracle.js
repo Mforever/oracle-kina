@@ -528,6 +528,36 @@ function createOracleService({ config, db, mailer, payments, clock = () => new D
     return { delivered: result.delivered, mode: result.mode };
   }
 
+  function setNpdReceipt(publicId, formed, actor = "admin") {
+    const order = findOrderByPublicId(publicId);
+    if (!order) return { error: "Заказ не найден", status: 404 };
+    if (formed) {
+      if (order.status !== "paid") {
+        return { error: "Отметить чек НПД можно только у оплаченного заказа", status: 409 };
+      }
+      if (order.npd_receipt_at) return { order, alreadyMarked: true };
+      const markedAt = nowIso();
+      db.prepare("UPDATE orders SET npd_receipt_at = ? WHERE id = ?").run(markedAt, order.id);
+      logAudit(db, {
+        actor,
+        action: "order.npd_receipt_marked",
+        entity: "order",
+        entityId: order.public_id,
+        details: { npdReceiptAt: markedAt },
+      });
+      return { order: getOrderById(order.id), alreadyMarked: false };
+    }
+    if (!order.npd_receipt_at) return { order, alreadyMarked: false };
+    db.prepare("UPDATE orders SET npd_receipt_at = NULL WHERE id = ?").run(order.id);
+    logAudit(db, {
+      actor,
+      action: "order.npd_receipt_unmarked",
+      entity: "order",
+      entityId: order.public_id,
+    });
+    return { order: getOrderById(order.id), alreadyMarked: false };
+  }
+
   function getAdminOrder(publicId) {
     return db
       .prepare(
@@ -555,6 +585,7 @@ function createOracleService({ config, db, mailer, payments, clock = () => new D
     markOrderCanceled,
     reconcileOrder,
     resendOrderAccess,
+    setNpdReceipt,
     getAdminOrder,
     findOrderByProviderPayment,
     findOrderByPublicId,

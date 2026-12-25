@@ -9,7 +9,7 @@
     updateBootId: null,
   };
 
-  var ordersState = { limit: 50, offset: 0, q: "", status: "" };
+  var ordersState = { limit: 50, offset: 0, q: "", status: "", receipt: "" };
   var subsState = { limit: 50, offset: 0, q: "" };
   var signsState = { q: "" };
 
@@ -376,6 +376,13 @@
         grid.appendChild(
           statCard("Оплаченные заказы", String(stats.orders.paid), "всего заказов: " + stats.orders.total)
         );
+        grid.appendChild(
+          statCard(
+            "Оплачено без чека НПД",
+            String(stats.orders.paidWithoutReceipt || 0),
+            "чеки отмечены: " + (stats.orders.paidWithReceipt || 0)
+          )
+        );
         grid.appendChild(statCard("Выручка", fmtRub(stats.revenueCents), "по статусу «оплачен»"));
         grid.appendChild(
           statCard("Ожидают оплаты", String(stats.orders.pending), "отменено: " + stats.orders.canceled + " · ошибок: " + stats.orders.failed)
@@ -422,6 +429,7 @@
     params.set("offset", String(ordersState.offset));
     if (ordersState.q) params.set("q", ordersState.q);
     if (ordersState.status) params.set("status", ordersState.status);
+    if (ordersState.receipt) params.set("receipt", ordersState.receipt);
     return params.toString();
   }
 
@@ -438,7 +446,7 @@
     if (!body) return;
     clear(body);
     var items = data.items || [];
-    if (!items.length) emptyRow(body, 8, "Заказов не найдено");
+    if (!items.length) emptyRow(body, 9, "Заказов не найдено");
     items.forEach(function (order) {
       var row = make("tr");
       cell(row, fmtDate(order.created_at), "nowrap");
@@ -460,6 +468,19 @@
         )
       );
       cell(row, paid);
+
+      var receipt = make("div");
+      if (order.status !== "paid") {
+        receipt.appendChild(make("span", "muted", "—"));
+      } else if (order.npd_receipt_at) {
+        receipt.appendChild(make("span", "receipt-marked", "✓ сформирован"));
+        receipt.appendChild(make("div", "muted", fmtDate(order.npd_receipt_at)));
+        receipt.appendChild(receiptButton("Снять отметку", order.public_id, false));
+      } else {
+        receipt.appendChild(make("span", "receipt-missing", "не отмечен"));
+        receipt.appendChild(receiptButton("Отметить чек", order.public_id, true));
+      }
+      cell(row, receipt, "receipt-cell");
 
       var actions = make("div");
       if (order.status === "pending") {
@@ -498,6 +519,36 @@
     var next = $("orders-next");
     if (prev) prev.disabled = ordersState.offset <= 0;
     if (next) next.disabled = ordersState.offset + ordersState.limit >= total;
+  }
+
+  function receiptButton(label, orderId, formed) {
+    var button = make("button", "btn-mini", label);
+    button.type = "button";
+    button.addEventListener("click", function () {
+      if (!formed) {
+        if (!window.confirm("Снять отметку «Чек НПД сформирован» с заказа " + orderId + "?")) {
+          return;
+        }
+      }
+      button.disabled = true;
+      api("/api/admin/orders/" + orderId + "/npd-receipt", {
+        method: "POST",
+        body: { formed: formed },
+      })
+        .then(function (result) {
+          showStatus(
+            result.marked
+              ? "Отметка «Чек НПД сформирован» поставлена."
+              : "Отметка «Чек НПД сформирован» снята."
+          );
+          loadOrders();
+        })
+        .catch(function (err) {
+          showStatus(err.message, true);
+          button.disabled = false;
+        });
+    });
+    return button;
   }
 
   function actionButton(label, action, orderId, danger) {
@@ -548,6 +599,7 @@
       event.preventDefault();
       ordersState.q = ($("orders-q") || {}).value ? $("orders-q").value.trim() : "";
       ordersState.status = ($("orders-status") || {}).value || "";
+      ordersState.receipt = ($("orders-receipt") || {}).value || "";
       ordersState.offset = 0;
       loadOrders();
     });
@@ -557,8 +609,10 @@
     ordersReset.addEventListener("click", function () {
       if ($("orders-q")) $("orders-q").value = "";
       if ($("orders-status")) $("orders-status").value = "";
+      if ($("orders-receipt")) $("orders-receipt").value = "";
       ordersState.q = "";
       ordersState.status = "";
+      ordersState.receipt = "";
       ordersState.offset = 0;
       loadOrders();
     });
