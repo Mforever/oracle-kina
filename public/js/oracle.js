@@ -153,17 +153,49 @@
     container.appendChild(actions);
   }
 
+  var TOKEN_KEY = "ok_oracle_token";
+
+  function readStoredToken() {
+    try {
+      return window.sessionStorage.getItem(TOKEN_KEY) || "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function storeToken(token) {
+    try {
+      if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
+      else window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch (_) {
+      /* sessionStorage может быть недоступен */
+    }
+  }
+
   var container = document.getElementById("oracle-content");
   if (!container) return;
 
   var params = new URLSearchParams(window.location.search);
-  var token = params.get("token");
+  var queryToken = params.get("token");
+  var token = queryToken || readStoredToken();
   if (!token) {
     showError(
       container,
       "В адресе нет ключа доступа. Откройте постоянную ссылку из письма или запросите её заново по email, указанному при оплате."
     );
     return;
+  }
+  if (queryToken) {
+    storeToken(queryToken);
+    // Убираем токен из адресной строки, чтобы он не попадал в печать/PDF
+    // (браузер печатает URL страницы в нижнем колонтитуле).
+    try {
+      if (window.history && typeof window.history.replaceState === "function") {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+    } catch (_) {
+      /* ignore */
+    }
   }
 
   fetch("/api/oracle?token=" + encodeURIComponent(token), {
@@ -199,6 +231,7 @@
       }
     })
     .catch(function (err) {
+      if (err && err.status === 404) storeToken("");
       var message =
         err && err.status === 404
           ? "Ссылка недействительна или устарела. Запросите новую на странице восстановления доступа — мы отправим её на email, указанный при оплате."
