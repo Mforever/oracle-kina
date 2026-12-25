@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Восстановить доступ к Оракулу 2027 — Оракул Кина</title>
+  <meta name="description" content="Если вы оплачивали Оракул Кина, но потеряли письмо со ссылкой, укажите email — мы отправим ссылку на доступ повторно.">
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#17140f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Оракул Кина — на главную">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">Оракул Кина<span class="brand-sub">Цолькин · 2027</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="/#calculator">Узнать знак</a>
+        <a href="/#offer">Оракул 2027</a>
+        <a href="/biblioteka/">Библиотека</a>
+        <a href="/znak-dnya">Знак дня</a>
+      </nav>
+      <a class="btn btn-small btn-dark" href="/">На главную</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap">
+      <section class="center-card" aria-labelledby="restore-title">
+        <div class="status-icon" aria-hidden="true">✉</div>
+        <p class="eyebrow">Доступ к Оракулу · 2027</p>
+        <h1 id="restore-title">Восстановить доступ</h1>
+        <p class="lead">Укажите email, который вы использовали при оплате. Если оплаченный заказ найден, мы отправим на этот адрес письмо с постоянной ссылкой на ваш Оракул.</p>
+        <form id="restore-form" novalidate>
+          <label class="field-label" for="restore-email">Email при оплате</label>
+          <input id="restore-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+          <p id="restore-error" class="form-error" role="alert" hidden></p>
+          <p id="restore-status" class="form-success" role="status" aria-live="polite" hidden></p>
+          <button class="btn btn-gold btn-wide" type="submit" id="restore-submit">Отправить ссылку</button>
+        </form>
+        <p class="hint">Если письмо не приходит, проверьте папку «Спам» и напишите в поддержку: <a href="mailto:{{contactEmail}}">{{contactEmail}}</a>. Мы не раскрываем, есть ли заказ на конкретный адрес, в целях безопасности.</p>
+        <p class="hint">Ещё не покупали? <a href="/#calculator">Рассчитайте знак бесплатно</a> и посмотрите, что входит в <a href="/#offer">Оракул 2027</a>.</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/consent.js" defer></script>
+  <script src="/js/restore.js" defer></script>
+</body>
+</html>

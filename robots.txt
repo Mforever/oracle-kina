@@ -1,9 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /admin/
-Disallow: /api/
-Disallow: /server/
-Disallow: /scripts/
-Disallow: /js/
-Disallow: /css/
-Sitemap: https://maya-calendar.ru/sitemap.xml

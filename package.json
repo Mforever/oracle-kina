@@ -1,24 +1,28 @@
 {
-  "name": "pars",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "name": "oracle-kina",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Оракул Кина · 2027 — персональный отчёт по классическому календарю Цолькин (GMT 584283). Node 24, без внешних зависимостей для рантайма, кроме dotenv и nodemailer.",
+  "main": "server/index.js",
   "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "build:edition": "node scripts/build-edition-2027.mjs",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "keywords": [
+    "tzolkin",
+    "maya-calendar",
+    "oracle-kina"
+  ],
+  "author": "ИП Руденко Дмитрий Сергеевич",
+  "license": "UNLICENSED",
   "dependencies": {
-    "axios": "^1.16.1",
-    "cheerio": "^1.2.0",
     "dotenv": "^17.4.2",
-    "html2canvas": "^1.4.1",
-    "jspdf": "^4.2.1",
-    "mysql2": "^3.22.3",
-    "nodemailer": "^8.0.7",
-    "uuid": "^14.0.0",
-    "yookassa": "^0.1.1"
+    "nodemailer": "^8.0.7"
   }
 }

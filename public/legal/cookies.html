@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Политика cookie и аналитики — Оракул Кина · 2027</title>
+  <meta name="description" content="Какие cookie и локальное хранилище использует сайт «Оракул Кина», зачем они нужны и как управлять согласием на аналитику.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{{siteUrl}}/legal/cookies.html">
+  <meta name="theme-color" content="#17140f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Оракул Кина — на главную">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">Оракул Кина<span class="brand-sub">Цолькин · 2027</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="/#calculator">Узнать знак</a>
+        <a href="/#offer">Оракул 2027</a>
+        <a href="/biblioteka/">Библиотека</a>
+        <a href="/znak-dnya">Знак дня</a>
+      </nav>
+      <a class="btn btn-small btn-dark" href="/#calculator">Рассчитать</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="legal-page wrap">
+      <p class="eyebrow">Документы</p>
+      <h1>Политика cookie и аналитики</h1>
+      <p class="legal-meta">Редакция от 1 января 2027 года</p>
+
+      <p>Мы используем минимально необходимые cookie и локальное хранилище браузера, чтобы сайт работал, а оплата и доступ к Оракулу были защищены. Аналитику подключаем только после вашего согласия.</p>
+
+      <h2>1. Что такое cookie и локальное хранилище</h2>
+      <p>Cookie — небольшие файлы, которые сайт сохраняет в браузере. Локальное хранилище (localStorage) и хранилище сеанса (sessionStorage) работают похожим образом и не передаются на сервер автоматически. В таблице ниже перечислено, что именно использует сайт.</p>
+
+      <h2>2. Необходимые технологии</h2>
+      <table class="data-table">
+        <thead>
+          <tr><th>Название</th><th>Тип</th><th>Назначение</th><th>Срок</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>ok_admin</td><td>Cookie (HttpOnly, SameSite=Strict)</td><td>Сессия администратора в защищённой админке. У обычных посетителей не устанавливается.</td><td>До 12 часов или до выхода</td></tr>
+          <tr><td>ok_cookie_consent_v1</td><td>localStorage</td><td>Запоминает ваш выбор в баннере cookie, чтобы не спрашивать заново.</td><td>До очистки браузера</td></tr>
+          <tr><td>ok_order_* , ok_last_order</td><td>sessionStorage</td><td>Хранит ключ созданного заказа, чтобы страница оплаты и выдачи доступа могла проверить статус. Исчезает при закрытии вкладки.</td><td>До закрытия вкладки</td></tr>
+        </tbody>
+      </table>
+      <p>Эти технологии необходимы для работы сайта и не используются для рекламного профилирования. Отключить их в браузере можно, но тогда оплата, вход в админку и выдача доступа могут работать некорректно.</p>
+
+      <h2>3. Аналитика</h2>
+      <p>На сайте может использоваться Яндекс Метрика — сервис веб-аналитики, который помогает понимать, какими страницами пользуются посетители, и улучшать сайт. Метрика устанавливает собственные cookie и обрабатывает обезличенные технические данные (IP-адрес, сведения о браузере, действия на страницах). Скрипт Метрики <strong>не загружается</strong>, пока вы не нажали «Принять аналитику» в баннере cookie.</p>
+      <p>Правовое основание — ваше согласие. Отказаться можно в любой момент: выберите «Только необходимые» в баннере при первом визите, удалите сохранённый выбор кнопкой ниже или очистите данные сайта в настройках браузера. После отказа Метрика не загружается.</p>
+
+      <h2>4. Управление согласием</h2>
+      <p>Ваш текущий выбор хранится только в этом браузере. Сбросить его и показать баннер заново:</p>
+      <p><button class="btn btn-small btn-outline-dark" type="button" id="cookie-reset">Сбросить выбор cookie</button></p>
+      <p>Также можно запретить cookie в настройках браузера (разделы «Конфиденциальность» или «Файлы cookie»). Инструкции зависят от браузера и устройства.</p>
+
+      <h2>5. Изменения</h2>
+      <p>Состав используемых технологий может меняться при обновлении сайта. Актуальная версия политики всегда доступна на этой странице. Общие правила обработки персональных данных описаны в <a href="/legal/privacy.html">Политике конфиденциальности</a>.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-about">
+        <p class="footer-brand">Оракул Кина</p>
+        <p>Персональный отчёт по классическому календарю Цолькин. Понятный язык, честная методика, без запугивания.</p>
+        <p class="footer-note">Сервис развлекательный. Материалы не являются медицинской, юридической, финансовой или иной профессиональной рекомендацией.</p>
+      </div>
+      <div>
+        <h2>Материалы</h2>
+        <ul class="footer-list">
+          <li><a href="/biblioteka/">Библиотека о Цолькине</a></li>
+          <li><a href="/znak-dnya">Знак дня</a></li>
+          <li><a href="/#calculator">Рассчитать знак</a></li>
+          <li><a href="/#offer">Оракул 2027</a></li>
+          <li><a href="/vosstanovit-dostup">Восстановить доступ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Документы</h2>
+        <ul class="footer-list">
+          <li><a href="/legal/offer.html">Публичная оферта</a></li>
+          <li><a href="/legal/privacy.html">Политика конфиденциальности</a></li>
+          <li><a href="/legal/consent.html">Согласие на обработку данных</a></li>
+          <li><a href="/legal/cookies.html">Cookie и аналитика</a></li>
+          <li><a href="/legal/refund.html">Условия возврата</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Контакты</h2>
+        <ul class="footer-list">
+          <li><a href="mailto:{{contactEmail}}">{{contactEmail}}</a></li>
+          <li><a href="{{contactTelegramUrl}}" rel="noopener noreferrer" target="_blank">Telegram {{contactTelegram}}</a></li>
+        </ul>
+        <p class="footer-requisites">{{legalName}}<br>ИНН {{legalInn}}</p>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <p>© 2027 Оракул Кина · Календарь Цолькин</p>
+      <p><a href="/legal/privacy.html">Конфиденциальность</a> · <a href="/legal/offer.html">Оферта</a> · <a href="/legal/refund.html">Возврат</a></p>
+    </div>
+  </footer>
+  <script src="/js/consent.js" defer></script>
+</body>
+</html>

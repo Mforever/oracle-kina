@@ -1,8 +1,20 @@
 node_modules/
 .env
+.env.*
+!.env.example
+
+# Данные приложения: SQLite, outbox, старые JSON-хранилища
+/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 subscribers.json
 orders.json
 settings.json
-images/
+
+# Служебное
 .DS_Store
+Thumbs.db
 *.log
+*.bak
+*.tmp

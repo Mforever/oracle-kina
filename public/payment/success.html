@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Подтверждение оплаты — Оракул Кина</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#17140f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Оракул Кина — на главную">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">Оракул Кина<span class="brand-sub">Цолькин · 2027</span></span>
+      </a>
+      <a class="btn btn-small btn-dark" href="/">На главную</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap">
+      <section class="center-card" aria-labelledby="pay-title">
+        <div class="status-icon" aria-hidden="true" id="pay-icon">⌛</div>
+        <p class="eyebrow">Оплата Оракула · 2027</p>
+        <h1 id="pay-title">Подтверждаем оплату</h1>
+        <p id="payment-status" class="lead" role="status" aria-live="polite">Проверяем статус платежа…</p>
+        <p class="hint" id="order-line">Заказ: <span class="order-code" id="order-code">—</span></p>
+        <p id="payment-error" class="form-error" role="alert" hidden></p>
+        <div class="button-row" id="payment-actions">
+          <button class="btn btn-dark" type="button" id="check-again">Я оплатил — проверить ещё раз</button>
+          <a class="btn btn-outline-dark" href="/vosstanovit-dostup">Восстановить доступ по email</a>
+        </div>
+        <p class="hint">После подтверждения платежа страница сама откроет ваш Оракул. Письмо с постоянной ссылкой также придёт на указанный email. Если вы закрыли страницу — просто откройте ссылку из письма.</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/consent.js" defer></script>
+  <script src="/js/payment-success.js" defer></script>
+</body>
+</html>

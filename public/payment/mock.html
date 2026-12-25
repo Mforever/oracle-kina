@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тестовая оплата — Оракул Кина</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#17140f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Оракул Кина — на главную">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">Оракул Кина<span class="brand-sub">Цолькин · 2027</span></span>
+      </a>
+      <a class="btn btn-small btn-dark" href="/">На главную</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap">
+      <section class="center-card" aria-labelledby="mock-title">
+        <div class="status-icon" aria-hidden="true">🧪</div>
+        <p class="eyebrow">Локальный тестовый режим</p>
+        <h1 id="mock-title">Тестовая оплата</h1>
+        <p class="lead">Это страница-эмулятор для разработки: реальные деньги не списываются, платёжная касса не вызывается. Нажмите «Оплатить», чтобы проверить всю цепочку: подтверждение платежа, выдачу доступа и письмо в локальный outbox.</p>
+        <p class="hint">Заказ: <span class="order-code" id="mock-order-code">—</span></p>
+        <p id="mock-status" class="form-success" role="status" aria-live="polite" hidden></p>
+        <p id="mock-error" class="form-error" role="alert" hidden></p>
+        <div class="button-row">
+          <button class="btn btn-gold" type="button" id="mock-pay">Оплатить (тест)</button>
+          <button class="btn btn-outline-dark" type="button" id="mock-cancel">Отменить заказ</button>
+          <a class="btn btn-outline-dark" href="/">На главную</a>
+        </div>
+        <p class="hint">Письмо с доступом будет сохранено в папку <code>data/outbox</code> вместо реальной отправки.</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/consent.js" defer></script>
+  <script src="/js/payment-mock.js" defer></script>
+</body>
+</html>

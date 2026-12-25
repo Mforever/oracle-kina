@@ -1,414 +1,355 @@
+"use strict";
+
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const config = require("./config");
-const sessions = require("./sessions");
-const { readSettings, writeSettings } = require("./settings");
-const { signRoute } = require("./routes/sign");
-const { paymentRoute } = require("./routes/payment");
-const { subscribeRoute } = require("./routes/subscribe");
-const { resendRoute } = require("./routes/resend");
 
-// Корень проекта (родительская директория server/)
-const PROJECT_ROOT = path.join(__dirname, "..");
+const { loadConfig, assertRunnableConfig } = require("./config");
+const { createDatabase, getSettings } = require("./db");
+const { createMailer } = require("./services/email");
+const { createPayments } = require("./services/payments");
+const { createOracleService } = require("./services/oracle");
+const { RateLimiter, HttpError, escapeHtml, randomToken } = require("./services/security");
+const { createUpdater } = require("./services/updater");
+const {
+  send,
+  sendJson,
+  sendHtml,
+  sendText,
+  redirect,
+  baseSecurityHeaders,
+  templateValues,
+  renderTemplate,
+} = require("./http");
+const { handlePublicApi } = require("./routes/public");
+const { createAdminRouter } = require("./routes/admin");
+const {
+  handleDynamicPages,
+  sendNotFound,
+  sendServerError,
+  makeNonce,
+} = require("./routes/pages");
+const { formatPrice } = require("./views/pages");
 
-function parseCookies(req) {
-  const cookieHeader = req.headers.cookie || "";
-  const cookies = {};
-  cookieHeader.split(";").forEach((cookie) => {
-    const parts = cookie.trim().split("=");
-    if (parts.length === 2) cookies[parts[0].trim()] = parts[1].trim();
-  });
-  return cookies;
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+};
+const ALLOWED_EXT = new Set(Object.keys(MIME));
+
+const PAGE_ALIASES = {
+  "/oracle": {
+    file: "oracle.html",
+    headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  },
+  "/payment/success": {
+    file: "payment/success.html",
+    headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  },
+  "/payment/mock": {
+    file: "payment/mock.html",
+    headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    mockOnly: true,
+  },
+  "/vosstanovit-dostup": {
+    file: "vosstanovit-dostup.html",
+    headers: { "Cache-Control": "no-cache" },
+  },
+  "/admin": { file: "admin/index.html", admin: true },
+  "/admin/": { file: "admin/index.html", admin: true },
+};
+
+function loadEnv() {
+  try {
+    const dotenv = require("dotenv");
+    if (dotenv && typeof dotenv.config === "function") {
+      dotenv.config({ path: path.join(__dirname, "..", ".env"), quiet: true });
+    }
+  } catch (_) {
+    /* .env не обязателен: в production переменные обычно задаёт окружение */
+  }
 }
 
-function checkAdmin(req) {
-  const token = parseCookies(req).admin_token;
-  return token && sessions.validateSession(token);
+function normalisePathname(url) {
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch (_) {
+    throw new HttpError(400, "Некорректный адрес");
+  }
+  if (!pathname.startsWith("/")) pathname = `/${pathname}`;
+  if (pathname.includes("\0") || pathname.includes("\\")) {
+    throw new HttpError(400, "Некорректный адрес");
+  }
+  const segments = pathname.split("/");
+  if (segments.some((s) => s === ".." || s.includes(":") || (s.startsWith(".") && s.length > 0))) {
+    throw new HttpError(404, "Не найдено");
+  }
+  return pathname;
 }
 
-const server = http.createServer(async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+function createApp(options = {}) {
+  const config = options.config || loadConfig();
+  const db = options.db || createDatabase(options.dbPath || config.dbPath, config.editionYear);
+  const mailer = options.mailer || createMailer(config);
+  const payments = options.payments || createPayments(config);
+  const oracle =
+    options.oracle || createOracleService({ config, db, mailer, payments });
+  const limiter = new RateLimiter();
+  const log = options.logger || ((line) => console.log(line));
+  const updater = options.updater || createUpdater({ config, logger: log });
+  const bootId = randomToken(12);
+  const adminRouter = createAdminRouter({ config, db, oracle, mailer, payments, updater });
+  const publicDir = path.resolve(config.publicDir);
+  const cleanupTimer = setInterval(() => limiter.cleanup(), 5 * 60_000);
+  if (typeof cleanupTimer.unref === "function") cleanupTimer.unref();
 
-  if (req.method === "OPTIONS") {
-    res.writeHead(200);
-    res.end();
-    return;
-  }
+  async function serveStatic(req, res, pathname) {
+    if (req.method !== "GET" && req.method !== "HEAD") return false;
 
-  const parsedUrl = new URL(req.url, `http://localhost:${config.PORT}`);
-  const pathname = parsedUrl.pathname;
+    let rel = null;
+    let extraHeaders = {};
+    let isAdmin = false;
 
-  // ===== API =====
-  if (pathname === "/api/sign" && req.method === "GET") {
-    const date = parsedUrl.searchParams.get("date");
-    const clientId = parsedUrl.searchParams.get("client");
-    signRoute(req, res, date, clientId);
-    return;
-  }
-
-  if (pathname === "/api/payment" && req.method === "POST") {
-    let body = "";
-    req.on("data", (c) => (body += c));
-    req.on("end", () => paymentRoute(req, res, body));
-    return;
-  }
-
-  if (
-    (pathname === "/api/subscribe" || pathname === "/api/subscribe-and-send") &&
-    req.method === "POST"
-  ) {
-    let body = "";
-    req.on("data", (c) => (body += c));
-    req.on("end", () => subscribeRoute(req, res, body));
-    return;
-  }
-
-  if (pathname === "/api/resend" && req.method === "POST") {
-    let body = "";
-    req.on("data", (c) => (body += c));
-    req.on("end", () => resendRoute(req, res, body));
-    return;
-  }
-
-  // ===== ПУБЛИЧНАЯ КОНФИГУРАЦИЯ САЙТА =====
-  // Отдаёт текущую цену и контакты из единого настроечного файла,
-  // чтобы клиент не дублировал захардкоженные значения.
-  if (pathname === "/api/site-config" && req.method === "GET") {
-    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify(readSettings()));
-    return;
-  }
-
-  // ===== АДМИНКА =====
-  if (pathname === "/api/admin/login" && req.method === "POST") {
-    const ip =
-      req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown";
-    const attempt = sessions.checkLoginAttempt(ip);
-    if (!attempt.allowed) {
-      res.writeHead(429, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ success: false, error: attempt.reason }));
-      return;
-    }
-    let body = "";
-    req.on("data", (c) => (body += c));
-    req.on("end", () => {
-      try {
-        const { password } = JSON.parse(body);
-        if (password === config.ADMIN_PASSWORD) {
-          sessions.resetAttempts(ip);
-          const token = sessions.createSession();
-          res.setHeader(
-            "Set-Cookie",
-            `admin_token=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${config.SESSION_TTL / 1000}`,
-          );
-          res.writeHead(200, {
-            "Content-Type": "application/json; charset=utf-8",
-          });
-          res.end(JSON.stringify({ success: true }));
-        } else {
-          sessions.recordFailedAttempt(ip);
-          res.writeHead(401, {
-            "Content-Type": "application/json; charset=utf-8",
-          });
-          res.end(JSON.stringify({ success: false, error: "Неверный пароль" }));
-        }
-      } catch (e) {
-        res.writeHead(400, {
-          "Content-Type": "application/json; charset=utf-8",
-        });
-        res.end(JSON.stringify({ success: false, error: "Неверный формат" }));
-      }
-    });
-    return;
-  }
-
-  if (pathname === "/api/admin/check-session" && req.method === "GET") {
-    const valid = checkAdmin(req);
-    res.writeHead(valid ? 200 : 401, {
-      "Content-Type": "application/json; charset=utf-8",
-    });
-    res.end(JSON.stringify({ valid }));
-    return;
-  }
-
-  if (pathname === "/api/admin/logout" && req.method === "POST") {
-    const token = parseCookies(req).admin_token;
-    if (token) sessions.destroySession(token);
-    res.setHeader(
-      "Set-Cookie",
-      "admin_token=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
-    );
-    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify({ success: true }));
-    return;
-  }
-
-  // ===== АДМИНКА: ЗНАКИ =====
-  if (pathname === "/api/admin/signs" && req.method === "GET" && checkAdmin(req)) {
-    try {
-      const data = JSON.parse(
-        fs.readFileSync(path.join(PROJECT_ROOT, "scripts", "maya_260_v2.json"), "utf-8")
-      );
-      const list = data.map((item) => ({
-        id: item.id,
-        name_ru: item.name_ru,
-        glyph_emoji: item.glyph_emoji,
-        short_text: item.short_text,
-        full_text: item.full_text,
-      }));
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(list));
-    } catch (e) {
-      res.writeHead(500);
-      res.end("[]");
-    }
-    return;
-  }
-
-  if (pathname.startsWith("/api/admin/sign/") && checkAdmin(req)) {
-    const id = parseInt(pathname.split("/").pop());
-    const fp = path.join(PROJECT_ROOT, "scripts", "maya_260_v2.json");
-    if (req.method === "GET") {
-      try {
-        const data = JSON.parse(fs.readFileSync(fp, "utf-8"));
-        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify(data.find((s) => s.id === id) || {}));
-      } catch (e) {
-        res.writeHead(500);
-        res.end("{}");
-      }
-      return;
-    }
-    if (req.method === "PUT") {
-      let body = "";
-      req.on("data", (c) => (body += c));
-      req.on("end", () => {
-        try {
-          const update = JSON.parse(body);
-          if (typeof update.short_text === "string" && update.short_text.length > 2000) {
-            res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-            res.end(JSON.stringify({ success: false, error: "Текст слишком длинный" }));
-            return;
-          }
-          if (typeof update.full_text === "string" && update.full_text.length > 10000) {
-            res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-            res.end(JSON.stringify({ success: false, error: "Текст слишком длинный" }));
-            return;
-          }
-          const data = JSON.parse(fs.readFileSync(fp, "utf-8"));
-          const item = data.find((s) => s.id === id);
-          if (item) {
-            if (update.short_text !== undefined) item.short_text = update.short_text;
-            if (update.full_text !== undefined) item.full_text = update.full_text;
-            fs.writeFileSync(fp, JSON.stringify(data, null, 2), "utf-8");
-          }
-          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-          res.end(JSON.stringify({ success: true }));
-        } catch (e) {
-          res.writeHead(500);
-          res.end(JSON.stringify({ success: false, error: e.message }));
-        }
-      });
-      return;
-    }
-    return;
-  }
-
-  // ===== АДМИНКА: КОМБО =====
-  if (pathname === "/api/admin/combos" && req.method === "GET" && checkAdmin(req)) {
-    try {
-      const data = JSON.parse(
-        fs.readFileSync(path.join(PROJECT_ROOT, "scripts", "zodiac_combos_260_v2.json"), "utf-8")
-      );
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(data.map((item) => ({
-        id: item.id,
-        title: item.title,
-        short_text: item.short_text,
-        full_text: item.full_text,
-      }))));
-    } catch (e) {
-      res.writeHead(500);
-      res.end("[]");
-    }
-    return;
-  }
-
-  if (pathname.startsWith("/api/admin/combo/") && checkAdmin(req)) {
-    const id = parseInt(pathname.split("/").pop());
-    const fp = path.join(PROJECT_ROOT, "scripts", "zodiac_combos_260_v2.json");
-    if (req.method === "GET") {
-      try {
-        const data = JSON.parse(fs.readFileSync(fp, "utf-8"));
-        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify(data.find((s) => s.id === id) || {}));
-      } catch (e) {
-        res.writeHead(500);
-        res.end("{}");
-      }
-      return;
-    }
-    if (req.method === "PUT") {
-      let body = "";
-      req.on("data", (c) => (body += c));
-      req.on("end", () => {
-        try {
-          const update = JSON.parse(body);
-          if (typeof update.short_text === "string" && update.short_text.length > 2000) {
-            res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-            res.end(JSON.stringify({ success: false, error: "Текст слишком длинный" }));
-            return;
-          }
-          if (typeof update.full_text === "string" && update.full_text.length > 10000) {
-            res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-            res.end(JSON.stringify({ success: false, error: "Текст слишком длинный" }));
-            return;
-          }
-          const data = JSON.parse(fs.readFileSync(fp, "utf-8"));
-          const item = data.find((s) => s.id === id);
-          if (item) {
-            if (update.short_text !== undefined) item.short_text = update.short_text;
-            if (update.full_text !== undefined) item.full_text = update.full_text;
-            fs.writeFileSync(fp, JSON.stringify(data, null, 2), "utf-8");
-          }
-          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-          res.end(JSON.stringify({ success: true }));
-        } catch (e) {
-          res.writeHead(500);
-          res.end(JSON.stringify({ success: false, error: e.message }));
-        }
-      });
-      return;
-    }
-    return;
-  }
-
-  // ===== АДМИНКА: ПОДПИСЧИКИ =====
-  if (pathname === "/api/admin/subscribers" && req.method === "GET" && checkAdmin(req)) {
-    try {
-      const p = path.join(PROJECT_ROOT, "subscribers.json");
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(fs.existsSync(p) ? fs.readFileSync(p, "utf-8") : "[]");
-    } catch (e) {
-      res.writeHead(500);
-      res.end("[]");
-    }
-    return;
-  }
-
-  // ===== АДМИНКА: ЗАКАЗЫ =====
-  if (pathname === "/api/admin/orders" && req.method === "GET" && checkAdmin(req)) {
-    try {
-      const p = path.join(PROJECT_ROOT, "orders.json");
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(fs.existsSync(p) ? fs.readFileSync(p, "utf-8") : "[]");
-    } catch (e) {
-      res.writeHead(500);
-      res.end("[]");
-    }
-    return;
-  }
-
-  if (pathname === "/api/admin/update-settings" && req.method === "POST" && checkAdmin(req)) {
-    let body = "";
-    req.on("data", (c) => (body += c));
-    req.on("end", () => {
-      try {
-        const incoming = JSON.parse(body);
-        const saved = writeSettings({
-          price: Number(incoming.price) > 0 ? Number(incoming.price) : undefined,
-          name: incoming.name,
-          inn: incoming.inn,
-          email: incoming.email,
-          telegram: incoming.telegram,
-        });
-        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ success: true, settings: saved }));
-      } catch (e) {
-        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ success: false, error: e.message }));
-      }
-    });
-    return;
-  }
-
-  // Обратная совместимость: старый endpoint обновления цены пишет в settings.json
-  if (pathname === "/api/admin/update-price" && req.method === "POST" && checkAdmin(req)) {
-    let body = "";
-    req.on("data", (c) => (body += c));
-    req.on("end", () => {
-      try {
-        const { price } = JSON.parse(body);
-        const num = Number(price);
-        if (!(num > 0)) {
-          res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-          res.end(JSON.stringify({ success: false, error: "Некорректная цена" }));
-          return;
-        }
-        const saved = writeSettings({ price: num });
-        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ success: true, settings: saved }));
-      } catch (e) {
-        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ success: false, error: e.message }));
-      }
-    });
-    return;
-  }
-
-  // ===== СТАТИКА (ИСПРАВЛЕНО: Path Traversal + доступ к корню проекта) =====
-  const extMap = {
-    ".html": "text/html; charset=utf-8",
-    ".css": "text/css; charset=utf-8",
-    ".js": "application/javascript; charset=utf-8",
-    ".json": "application/json; charset=utf-8",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".svg": "image/svg+xml",
-    ".ico": "image/x-icon",
-  };
-
-  let rawPath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
-  let safePath = path.normalize(rawPath).replace(/^(\.\.(\/|\\|$))+/, "");
-  let fullPath = path.join(PROJECT_ROOT, safePath);
-
-  // Защита: запрещаем выход за пределы PROJECT_ROOT
-  if (!fullPath.startsWith(PROJECT_ROOT)) {
-    res.writeHead(403);
-    res.end("Forbidden");
-    return;
-  }
-
-  const ext = path.extname(fullPath);
-  const contentType = extMap[ext] || "text/plain; charset=utf-8";
-
-  fs.readFile(fullPath, (err, content) => {
-    if (!err) {
-      if (!res.headersSent) {
-        res.writeHead(200, { "Content-Type": contentType });
-        res.end(content);
-      }
+    if (pathname === "/") {
+      rel = "index.html";
+    } else if (pathname === "/index.html") {
+      redirect(res, "/", 301);
+      return true;
+    } else if (Object.prototype.hasOwnProperty.call(PAGE_ALIASES, pathname)) {
+      const alias = PAGE_ALIASES[pathname];
+      if (alias.mockOnly && (payments.provider !== "mock" || config.isProduction)) return false;
+      rel = alias.file;
+      extraHeaders = alias.headers || {};
+      isAdmin = Boolean(alias.admin);
     } else {
-      // Fallback на index.html
-      const indexPath = path.join(PROJECT_ROOT, "index.html");
-      fs.readFile(indexPath, (err2, indexContent) => {
-        if (!err2 && !res.headersSent) {
-          res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-          res.end(indexContent);
-        } else if (!res.headersSent) {
-          res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
-          res.end("<h1>404</h1>");
-        }
-      });
+      rel = pathname.replace(/^\/+/, "");
+      if (pathname.endsWith("/")) rel = `${rel}index.html`;
     }
-  });
-});
 
-server.listen(config.PORT, () => {
-  console.log("═".repeat(50));
-  console.log(`🌎 Сервер: http://localhost:${config.PORT}`);
-  console.log("═".repeat(50));
-});
+    const ext = path.extname(rel).toLowerCase();
+    if (!ALLOWED_EXT.has(ext)) return false;
+
+    const full = path.resolve(publicDir, rel);
+    if (full !== publicDir && !full.startsWith(publicDir + path.sep)) return false;
+
+    let stat;
+    try {
+      stat = await fs.promises.stat(full);
+    } catch (_) {
+      return false;
+    }
+    if (!stat.isFile()) return false;
+
+    if (ext === ".html") {
+      let raw;
+      try {
+        raw = await fs.promises.readFile(full, "utf8");
+      } catch (_) {
+        return false;
+      }
+      const settings = getSettings(db);
+      const nonce = makeNonce();
+      const html = renderTemplate(
+        raw,
+        templateValues(config, settings, {
+          nonce,
+          price: escapeHtml(formatPrice(settings.price_cents)),
+        }),
+      );
+      const headers = {
+        "Cache-Control": isAdmin ? "no-store" : "no-cache",
+        ...extraHeaders,
+      };
+      if (isAdmin) headers["X-Robots-Tag"] = "noindex, nofollow";
+      sendHtml(res, 200, html, { config, nonce, headers });
+      return true;
+    }
+
+    let data;
+    try {
+      data = await fs.promises.readFile(full);
+    } catch (_) {
+      return false;
+    }
+    const cacheable = [".png", ".jpg", ".jpeg", ".svg", ".ico", ".woff2"].includes(ext);
+    send(res, 200, data, {
+      ...baseSecurityHeaders(config),
+      "Content-Type": MIME[ext],
+      "Cache-Control": cacheable ? "public, max-age=86400" : "public, max-age=300",
+    });
+    return true;
+  }
+
+  async function handler(req, res) {
+    const startedAt = Date.now();
+    let pathname = "/";
+    res.headOnly = req.method === "HEAD";
+    const finish = () => {
+      if (!options.quiet) {
+        log(`${req.method} ${pathname} ${res.statusCode} ${Date.now() - startedAt}ms`);
+      }
+    };
+    res.on("finish", finish);
+
+    try {
+      const url = new URL(req.url, "http://localhost");
+      pathname = normalisePathname(url);
+
+      if (!["GET", "HEAD", "POST", "PATCH", "DELETE", "PUT"].includes(req.method)) {
+        if (pathname.startsWith("/api/")) {
+          sendJson(res, 405, { ok: false, error: "Метод не поддерживается" });
+        } else {
+          sendText(res, 405, "Метод не поддерживается");
+        }
+        return;
+      }
+
+      const ctx = {
+        req,
+        res,
+        url,
+        pathname,
+        config,
+        db,
+        oracle,
+        mailer,
+        payments,
+        limiter,
+        updater,
+        bootId,
+        requestRestart: options.requestRestart,
+      };
+
+      if (pathname.startsWith("/api/admin/")) {
+        const handled = await adminRouter.handle(ctx);
+        if (handled) return;
+        sendJson(res, 404, { ok: false, error: "Не найдено" });
+        return;
+      }
+
+      if (pathname.startsWith("/api/")) {
+        const handled = await handlePublicApi(ctx);
+        if (handled) return;
+        sendJson(res, 404, { ok: false, error: "Не найдено" });
+        return;
+      }
+
+      const handledPage = await handleDynamicPages(ctx);
+      if (handledPage) return;
+
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        sendText(res, 405, "Метод не поддерживается", { Allow: "GET, HEAD" });
+        return;
+      }
+
+      const handledStatic = await serveStatic(req, res, pathname);
+      if (handledStatic) return;
+
+      const nonce = makeNonce();
+      sendNotFound(res, { config, db, nonce });
+    } catch (err) {
+      if (res.headersSent) {
+        try {
+          res.end();
+        } catch (_) {
+          /* ignore */
+        }
+        return;
+      }
+      if (err instanceof HttpError) {
+        res.headOnly = req.method === "HEAD";
+        if (pathname.startsWith("/api/")) {
+          sendJson(res, err.status, { ok: false, error: err.message });
+        } else {
+          sendText(res, err.status, err.message);
+        }
+        return;
+      }
+      console.error("Необработанная ошибка запроса:", err && err.message ? err.message : err);
+      if (pathname.startsWith("/api/")) {
+        sendJson(res, 500, { ok: false, error: "Внутренняя ошибка сервера" });
+      } else {
+        sendServerError(res, { config, db, nonce: makeNonce() });
+      }
+    }
+  }
+
+  return { handler, config, db, oracle, mailer, payments, limiter, updater, bootId };
+}
+
+function main() {
+  loadEnv();
+  let config;
+  try {
+    config = assertRunnableConfig(loadConfig());
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+
+  let stopping = false;
+  let app = null;
+  let server = null;
+  function shutdown() {
+    if (stopping) return;
+    stopping = true;
+    if (!server) {
+      process.exit(0);
+      return;
+    }
+    server.close(() => {
+      try {
+        if (app && app.db) app.db.close();
+      } catch (_) {
+        /* ignore */
+      }
+      process.exit(0);
+    });
+    if (typeof server.closeIdleConnections === "function") server.closeIdleConnections();
+    setTimeout(() => {
+      if (typeof server.closeAllConnections === "function") server.closeAllConnections();
+      try {
+        if (app && app.db) app.db.close();
+      } catch (_) {
+        /* ignore */
+      }
+      process.exit(0);
+    }, 2500).unref();
+  }
+
+  app = createApp({
+    config,
+    requestRestart: () => {
+      setTimeout(shutdown, 300);
+    },
+  });
+  server = http.createServer(app.handler);
+  server.headersTimeout = 20_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 5_000;
+
+  server.listen(config.port, config.host, () => {
+    console.log(
+      `Оракул Кина запущен: http://${config.host}:${config.port} · издание ${config.editionYear} · платежи: ${config.payments.provider} · почта: ${app.mailer.mode} · обновление с Git: ${config.update.enabled ? config.update.branch : "выкл"}`,
+    );
+  });
+
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
+
+if (require.main === module) main();
+
+module.exports = { createApp, loadEnv, normalisePathname };
