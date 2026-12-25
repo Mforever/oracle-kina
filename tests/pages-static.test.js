@@ -102,6 +102,11 @@ test("главная и статика: заголовки безопаснос�
     assert.equal(manifest.json.short_name, "Оракул Кина");
     assert.equal(manifest.json.icons.length, 5);
 
+    const yandexVerification = await t.request("/yandex_1a62f7d4c08ad407.html");
+    assert.equal(yandexVerification.status, 200);
+    assert.match(yandexVerification.headers.get("content-type"), /^text\/html; charset=utf-8/);
+    assert.ok(yandexVerification.text.includes("Verification: 1a62f7d4c08ad407"));
+
     // Алиасы страниц
     const oracle = await t.request("/oracle");
     assert.equal(oracle.status, 200);
